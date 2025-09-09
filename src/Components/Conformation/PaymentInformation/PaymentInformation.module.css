@@ -1,0 +1,90 @@
+.Payment_Information_payment_information {
+  width: 100%;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 8px;
+  display: flex;
+  gap: 20px;
+  flex-direction: column;
+  padding-bottom: 2rem;
+  padding: 22px 55px;
+  font-family: "Segoe UI", sans-serif;
+}
+
+.Payment_Information_header {
+  border-radius: 10px;
+  background: #E6E5FF;
+  padding: 1rem 1.25rem;
+  /* margin: 1.5rem 1.25rem; */
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.Payment_Information_header > div {
+  color: #08007C;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+}
+
+.Payment_Information_header strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  color: #4C4C4C;
+  line-height: normal;
+}
+
+.Payment_Information_form {
+  flex-grow: 1;
+  /* padding: 0 1.25rem; */
+}
+
+.Payment_Information_form_grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  /* gap: 1rem; */
+  /* margin-bottom: 1rem; */
+  row-gap: 15px;
+  column-gap: 40px;
+}
+
+.Payment_Information_table_wrapper {
+  border-left: 1px solid #E6E5FF;
+  border-right: 1px solid #E6E5FF;
+  margin-top: 25px;
+}
+
+.Payment_Information_table th {
+  background: #E6E5FF;
+  font-weight: 600;
+  font-size: 12px;
+  color: #3425FF;
+  text-align: left;
+  padding: 0.5rem;
+}
+
+.Payment_Information_table td {
+  color: #333;
+  font-size: 13px;
+  padding: 0.5rem;
+}
+
+.Payment_Information_submit_wrapper {
+  text-align: center;
+  padding-top: 1rem;
+}
+
+.Payment_Information_submit_btn {
+  background-color: #3425ff !important;
+  color: #fff !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  padding: 0.6rem 1.6rem !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
