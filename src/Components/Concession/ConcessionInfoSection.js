@@ -6,14 +6,13 @@ import { Button as MUIButton } from "@mui/material";
 import Button from "../../Widgets/Button/Button";
 import Asterisk from "../../Asserts/ApplicationStatus/Asterisk";
 import { ReactComponent as TrendingUpIcon } from "../../Asserts/ApplicationStatus/Trending up.svg";
+import { ReactComponent as BackArrow } from "../../Asserts/ApplicationStatus/Backarrow.svg"; // Import as React component
 import apiService from "../../Bakend/SaleFormapis";
 import styles from "./ConcessionInfoSection.module.css";
+import SkipIcon from "../../Asserts/ApplicationStatus/SkipIcon.svg";
 
-// Validation schema for ConcessionInfoSection
-const concessionValidationSchema = Yup.object().shape({
-  mobileNumber: Yup.string()
-    .required("Mobile Number is required")
-    .matches(/^\d{10}$/, "Mobile Number must be exactly 10 digits"),
+// Validation schema for ConcessionInfoSection (base schema without mobileNumber validation)
+const baseValidationSchema = Yup.object().shape({
   yearConcession1st: Yup.string()
     .matches(/^\d*$/, "Amount must be numeric")
     .notRequired(),
@@ -48,14 +47,39 @@ const concessionValidationSchema = Yup.object().shape({
     then: (schema) => schema.required("Reason is required when concession is applied"),
     otherwise: (schema) => schema.notRequired(),
   }),
-  concessionWritten: Yup.string()
-    .oneOf(["yes", "no"], "Please select Yes or No")
-    .when(["yearConcession1st", "yearConcession2nd", "yearConcession3rd"], {
-      is: (c1, c2, c3) => [c1, c2, c3].some((v) => !!v && Number(v) > 0),
-      then: (schema) => schema.required("Please select Yes or No"),
-      otherwise: (schema) => schema.notRequired(),
+  additionalConcession: Yup.boolean(),
+  concessionAmount: Yup.string()
+    .matches(/^\d*$/, "Amount must be numeric")
+    .when("additionalConcession", {
+      is: true,
+      then: (schema) => schema.required("Concession Amount is required when additional concession is selected"),
     }),
+  concessionWrittenBy: Yup.string().when("additionalConcession", {
+    is: true,
+    then: (schema) => schema.required("Concession Written By is required when additional concession is selected"),
+  }),
+  concessionWrittenById: Yup.string().when("additionalConcession", {
+    is: true,
+    then: (schema) => schema.required("Concession Written By ID is required when additional concession is selected"),
+  }),
+  additionalReason: Yup.string().when("additionalConcession", {
+    is: true,
+    then: (schema) => schema.required("Reason is required when additional concession is selected"),
+  }),
 });
+
+// Custom validation function to handle mobileNumber conditionally
+const customValidate = (values, showMobileNumber) => {
+  const errors = {};
+  if (showMobileNumber) {
+    if (!values.mobileNumber) {
+      errors.mobileNumber = "Mobile Number is required";
+    } else if (!/^\d{10}$/.test(values.mobileNumber)) {
+      errors.mobileNumber = "Mobile Number must be exactly 10 digits";
+    }
+  }
+  return errors;
+};
 
 const ConcessionInfoSection = ({
   handleNext,
@@ -73,6 +97,7 @@ const ConcessionInfoSection = ({
   const [employeeOptions, setEmployeeOptions] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showMobileNumber, setShowMobileNumber] = useState(false); // New state to control visibility
 
   useEffect(() => {
     const fetchData = async () => {
@@ -102,27 +127,18 @@ const ConcessionInfoSection = ({
     { label: "Given By", name: "givenBy", type: "select", options: employeeOptions, required: true },
     { label: "Description", name: "description", placeholder: "Enter Description" },
     { label: "Authorized By", name: "authorizedBy", type: "select", options: employeeOptions, required: true },
-    {
-      label: "Concession Written on Application",
-      name: "concessionWritten",
-      type: "radio",
-      options: ["Yes", "No"],
-      required: true,
-    },
     { label: "Reason", name: "reason", type: "select", options: reasonOptions, required: true },
+    { label: "Concession Amount", name: "concessionAmount", placeholder: "Enter Concession amount" },
+    { label: "Concession Written By", name: "concessionWrittenBy", type: "select", options: employeeOptions },
+    { label: "Reason", name: "additionalReason", placeholder: "Enter Reason" },
   ];
-
-  const mobileNumberField = flatfields.find((field) => field.name === "mobileNumber");
-  const otherFields = flatfields.filter(
-    (field) => field.name !== "mobileNumber" && field.name !== "concessionWritten" && field.name !== "reason"
-  );
 
   const handleSectionChange = (e) => {
     const { name, value } = e.target;
     let finalValue = value;
-    if (["yearConcession1st", "yearConcession2nd", "yearConcession3rd"].includes(name)) {
+    if (["yearConcession1st", "yearConcession2nd", "yearConcession3rd", "concessionAmount"].includes(name)) {
       finalValue = value.replace(/\D/g, '');
-    } else if (["description"].includes(name)) {
+    } else if (["description", "additionalReason"].includes(name)) {
       finalValue = value.replace(/[^a-zA-Z\s\.\-]/g, '');
     } else if (name === "mobileNumber") {
       finalValue = value.replace(/\D/g, '').slice(0, 10);
@@ -150,15 +166,9 @@ const ConcessionInfoSection = ({
   };
 
   const handleApplyCoupon = () => {
-    if (!/^\d{10}$/.test(String(values.mobileNumber || ""))) {
-      alert("Enter a valid 10 digit mobile number");
-      return;
-    }
-    if (!values.coupon || String(values.coupon).trim() === "") {
-      alert("Enter a valid coupon code");
-      return;
-    }
-    setCouponDetails({ mobile: values.mobileNumber, code: values.coupon });
+    // Show mobile number row on click, no alert
+    setShowMobileNumber(true);
+    setCouponDetails({ mobile: values.mobileNumber || "", code: values.coupon || "" });
     onCouponSubmit();
   };
 
@@ -171,10 +181,8 @@ const ConcessionInfoSection = ({
     setFieldTouched(touchedFields);
     if (Object.keys(errors).length === 0) {
       handleNext();
-    } else {
-      alert("Please correct the errors before proceeding:\n" +
-        Object.entries(errors).map(([field, error]) => `${field}: ${error}`).join("\n"));
     }
+    // Removed alert for validation errors, relying on inline error display
   };
 
   if (isLoading) {
@@ -212,34 +220,41 @@ const ConcessionInfoSection = ({
         </div>
       </div>
       <div className={styles.Concession_Info_Section_concessionsFields}>
-        {mobileNumberField && (
-          <div className={styles.Concession_Info_Section_mobileNumberRow}>
+        {showMobileNumber && (
+          <>
             <div className={styles.Concession_Info_Section_concessionInput}>
               <InputBox
-                label={mobileNumberField.label}
-                name={mobileNumberField.name}
-                placeholder={mobileNumberField.placeholder}
-                value={values[mobileNumberField.name] || ""}
-                required={mobileNumberField.required}
+                label={flatfields[0].label}
+                name={flatfields[0].name}
+                placeholder={flatfields[0].placeholder}
+                value={values[flatfields[0].name] || ""}
+                required={flatfields[0].required}
                 onChange={handleSectionChange}
               />
-              {touched[mobileNumberField.name] && errors[mobileNumberField.name] && (
-                <div className={styles.Concession_Info_Section_concessionError}>
-                  {errors[mobileNumberField.name]}
-                </div>
+              {touched[flatfields[0].name] && errors[flatfields[0].name] && (
+                <div className={styles.Concession_Info_Section_concessionError}>{errors[flatfields[0].name]}</div>
               )}
             </div>
-          </div>
+            <div className={styles.Concession_Info_Section_emptyField}></div>
+            <div className={styles.Concession_Info_Section_emptyField}></div>
+          </>
         )}
-        {otherFields.map((field, index) => (
-          <div className={styles.Concession_Info_Section_concessionInput} key={index}>
+        {flatfields.slice(1, 8).map((field, index) => (
+          <div
+            key={index + 1}
+            className={styles.Concession_Info_Section_concessionInput}
+          >
             {field.type === "select" ? (
               <Dropdown
                 dropdownname={field.label}
                 name={field.name}
                 results={field.options?.map((opt) => opt.label) || []}
                 value={values[field.name] || ""}
-                onChange={handleEmployeeChange(field.name)}
+                onChange={field.name.includes("givenBy") || field.name.includes("authorizedBy")
+                  ? handleEmployeeChange(field.name)
+                  : field.name === "reason"
+                  ? handleReasonChange
+                  : handleSectionChange}
                 required={field.required}
               />
             ) : (
@@ -257,58 +272,95 @@ const ConcessionInfoSection = ({
             )}
           </div>
         ))}
-        <div className={styles.Concession_Info_Section_yesnoSection}>
-          <label>
-            Concession Written on Application
-            <Asterisk style={{ marginLeft: "4px" }} />
+        {/* Two empty spaces before additional concession fields */}
+        <div className={styles.Concession_Info_Section_emptyField}></div>
+        <div className={styles.Concession_Info_Section_emptyField}></div>
+        {/* Additional Concession Section with custom checkbox */}
+        <div className={styles.Concession_Info_Section_extraConcession}>
+          <label className={styles.ConcessionInfoSection_squareCheckbox}>
+            <input
+              type="checkbox"
+              name="additionalConcession"
+              checked={values.additionalConcession || false}
+              onChange={(e) => setFieldValue("additionalConcession", e.target.checked)}
+            />
+            <span className={styles.ConcessionInfoSection_checkmark}></span>
+            Additional Concession Written on Application
           </label>
-          <div className={styles.Concession_Info_Section_yesnoButtons}>
-            <MUIButton
-              variant={values.concessionWritten === "yes" ? "contained" : "outlined"}
-              className={styles.Concession_Info_Section_yes}
-              onClick={() => setFieldValue("concessionWritten", "yes")}
-            >
-              Yes
-            </MUIButton>
-            <MUIButton
-              variant={values.concessionWritten === "no" ? "contained" : "outlined"}
-              className={styles.Concession_Info_Section_no}
-              onClick={() => setFieldValue("concessionWritten", "no")}
-            >
-              No
-            </MUIButton>
-          </div>
-          {touched.concessionWritten && errors.concessionWritten && (
-            <div className={styles.Concession_Info_Section_concessionError}>{errors.concessionWritten}</div>
-          )}
+          <div className={styles.line}></div>
         </div>
-        <div className={styles.Concession_Info_Section_dropdownSection}>
-          <Dropdown
-            dropdownname="Reason"
-            name="reason"
-            results={reasonOptions?.map((opt) => opt.label) || []}
-            value={values.reason || ""}
-            onChange={handleReasonChange}
-            required={true}
-          />
-          {touched.reason && errors.reason && (
-            <div className={styles.Concession_Info_Section_concessionError}>{errors.reason}</div>
-          )}
-        </div>
+        {values.additionalConcession && (
+          <>
+            <div className={styles.Concession_Info_Section_concessionInput}>
+              <InputBox
+                label={flatfields[8].label}
+                name={flatfields[8].name}
+                placeholder={flatfields[8].placeholder}
+                value={values[flatfields[8].name] || ""}
+                required={true} // Concession Amount is required when additionalConcession is true
+                onChange={handleSectionChange}
+              />
+              {touched[flatfields[8].name] && errors[flatfields[8].name] && (
+                <div className={styles.Concession_Info_Section_concessionError}>{errors[flatfields[8].name]}</div>
+              )}
+            </div>
+            <div className={styles.Concession_Info_Section_concessionInput}>
+              <Dropdown
+                dropdownname={flatfields[9].label}
+                name={flatfields[9].name}
+                results={flatfields[9].options?.map((opt) => opt.label) || []}
+                value={values[flatfields[9].name] || ""}
+                onChange={handleEmployeeChange(flatfields[9].name)}
+                required={true} // Concession Written By is required when additionalConcession is true
+              />
+              {touched[flatfields[9].name] && errors[flatfields[9].name] && (
+                <div className={styles.Concession_Info_Section_concessionError}>{errors[flatfields[9].name]}</div>
+              )}
+            </div>
+            <div className={styles.Concession_Info_Section_concessionInput}>
+              <InputBox
+                label={flatfields[10].label}
+                name={flatfields[10].name}
+                placeholder={flatfields[10].placeholder}
+                value={values[flatfields[10].name] || ""}
+                required={true} // Reason is required when additionalConcession is true
+                onChange={handleSectionChange}
+              />
+              {touched[flatfields[10].name] && errors[flatfields[10].name] && (
+                <div className={styles.Concession_Info_Section_concessionError}>{errors[flatfields[10].name]}</div>
+              )}
+            </div>
+          </>
+        )}
       </div>
-      <div className={styles.Concession_Info_Section_proceedBtn}>
+      {/* Navigation buttons in a single div */}
+      <div className={styles.Concession_Info_Section_buttonRow}>
+        <Button
+          type="button"
+          variant="secondary"
+          buttonname="Back"
+          lefticon={<BackArrow />} // Use the imported React component
+          onClick={() => console.log("Go Back")}
+        />
         <Button
           type="button"
           variant="primary"
-          onClick={handleSubmit}
-          buttonname="Proceed to Add Address"
+          buttonname="Proceed To Add Address"
           righticon={<TrendingUpIcon />}
+          onClick={handleSubmit}
         />
       </div>
+
+      <a href="#" className={styles.concessionLinkButton}>
+            <figure style={{ margin: 0, display: "flex", alignItems: "center" }}>
+              <img src={SkipIcon} alt="Skip" style={{ width: 24, height: 24 }} />
+            </figure>
+            Skip all and proceed to payments
+          </a>
     </div>
   );
 };
 
-ConcessionInfoSection.validationSchema = concessionValidationSchema;
+// ConcessionInfoSection.validationSchema = concessionValidationSchema;
 
 export default ConcessionInfoSection;

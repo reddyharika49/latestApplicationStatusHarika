@@ -14,7 +14,7 @@ import Damaged from "../../Damaged/Damaged";
 import SuccessPage from "../../ConformationPage/SuccessPage";
 import StatusHeader from "../../Conformation/StatusHeader/StatusHeader";
 import apiService from "../../../Bakend/SaleFormapis";
-import backButton from "../../../Asserts/ApplicationStatus/backArrow.png";
+import backButton from "../../../Asserts/ApplicationStatus/BakArrow.svg";
 import * as Yup from "yup";
 import styles from "./ApplicationStatusForm.module.css";
 
